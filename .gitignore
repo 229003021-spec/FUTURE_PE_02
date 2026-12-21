@@ -1,0 +1,19 @@
+# Secrets & environment variables — NEVER commit real API keys
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

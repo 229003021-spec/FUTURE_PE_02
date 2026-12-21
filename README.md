@@ -56,6 +56,12 @@ Day 4: Strict Quality Audit → Apply Real Fixes → Visual UGC Mockups → Fina
 
 ```text
 FUTURE_PE_02/
+├── app.py                               # Live Streamlit AI UGC Ad Generator app
+├── requirements.txt                     # Minimal Python dependencies (streamlit, requests)
+├── .gitignore                           # Blocks .env & .streamlit/secrets.toml from git
+├── .streamlit/
+│   ├── config.toml                      # Minimal light UI theme & server settings
+│   └── secrets.toml.example             # Template for API keys (never commit real keys)
 ├── README.md
 ├── LICENSE
 ├── FINAL_PROJECT_EVALUATION.md
@@ -97,26 +103,47 @@ Outputs are evaluated with **two aligned layers**:
 - **Operational Draft QA (`prompts/quality_control.md`):** 100-point rubric + **5 automatic Hard-Fail Gates** (no fabricated testimonials, no unsupported claims/stats, mandatory safety framing, no defamation/fake urgency, no unfilled placeholders) + reusable **AI QA Evaluator Prompt** + **Prompt-Improvement Playbook**.
 - **Final Day 4 Portfolio Audit (`FINAL_PROJECT_EVALUATION.md`):** Weighted 100-point review across *Authentic UGC Tone (20), Hook Effectiveness (15), Audience Relevance (15), Storytelling Quality (15), Conversion Intent (15), Platform Suitability (10), Brand Consistency (5), and Accuracy & Credibility (5)*.
 
-## 11. How to Reuse the Prompts (Any Business or Industry)
+## 11. Live Real-Time Streamlit App (Gemini / OpenAI / Claude)
+This repository now includes an interactive Streamlit app (`app.py`) that loads `prompts/*.md` dynamically, injects your business details, and calls **Google Gemini, OpenAI, or Anthropic Claude** server-side using secrets/environment variables (**zero API keys are committed to GitHub**).
+
+### Run Locally
+```bash
+pip install -r requirements.txt
+# Optional: copy .streamlit/secrets.toml.example -> .streamlit/secrets.toml and add your key
+streamlit run app.py
+```
+
+### Deploy Free on Streamlit Community Cloud
+1. Go to https://share.streamlit.io and sign in with GitHub.
+2. Click **Create app** → Repository: **`229003021-spec/FUTURE_PE_02`**, Branch: **`main`**, Main file path: **`app.py`**.
+3. Open **Advanced settings → Secrets** and add one or more keys (never commit them to GitHub):
+   ```toml
+   GEMINI_API_KEY = "your-google-gemini-api-key"
+   # OPENAI_API_KEY = "your-openai-api-key"
+   # ANTHROPIC_API_KEY = "your-anthropic-api-key"
+   ```
+4. Click **Deploy!** *(Visitors can also use **Prompt-Only / Demo Mode** without any API key.)*
+
+## 12. How to Reuse the Prompts (Any Business or Industry)
 1. Gather **verified public facts** for your target business (products, real prices, USPs, safety notes, objections, official channels).
 2. Open any prompt module inside `prompts/` (`master_prompt.md`, `hook_generation.md`, `script_generation.md`, `platform_adaptation.md`, or `cta_caption_generation.md`).
 3. Replace every `[BRACKETED_PLACEHOLDER]` with your business's verified facts (delete the pre-filled *The Ordinary* example block).
 4. Run the prompt in **ChatGPT, Claude, or Gemini**.
 5. Paste the generated output into a **fresh chat** using the evaluator prompt inside `prompts/quality_control.md`. Fix any dimension scoring low or triggering a Hard-Fail Gate before publishing.
 
-## 12. Limitations
+## 13. Limitations
 - **No Live Ad Spend or Conversion Data:** Performance predictions and A/B test setups are structured *hypotheses*, not proven ROAS/CTR/CPA results.
 - **Concept Mockups Only:** No real smartphone video footage was recorded; scripts are creator concepts rather than verified customer testimonials.
 - **Pricing Volatility:** Indicative retail prices vary by market, currency, taxes, and promotions and must be re-verified before publishing live ads.
 - **Catalog Coverage:** Current Day 3 scripts concentrate heavily on *Niacinamide 10% + Zinc 1%* and *UV Filters SPF 45 Serum* rather than the full DECIEM catalog.
 
-## 13. Future Improvements
+## 14. Future Improvements
 - Shoot live smartphone creator versions of the 3 visual mockups and benchmark real **3s Hook Rate, Hold Rate, CTR, and CPA**.
 - Expand creative assets to *Glycolic Acid 7% Exfoliating Toner*, *Retinol in Squalane*, *AHA 30% + BHA 2% Peeling Solution* (with strict safety framing), and deeper multi-category coverage (*Lip Balm* / *Hair Density*).
 - Add localized language variants (e.g., Hinglish / Hindi for Indian Reels campaigns) and JSON-formatted prompt outputs for automated agency pipelines.
 
-## 14. Conclusion
+## 15. Conclusion
 This repository delivers a practical, transparent, agency-grade workflow for turning verified business research into authentic UGC advertising assets—prioritizing **consumer trust, factual accuracy, platform-native structure, and systematic iteration** over generic promotional AI copy.
 
-## 15. License
+## 16. License
 Released under the [MIT License](LICENSE).
