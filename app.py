@@ -198,7 +198,7 @@ PROVIDERS = {
     "Google Gemini": {
         "env_key": "GEMINI_API_KEY",
         "model_env": "GEMINI_MODEL",
-        "default_model": "gemini-2.5-flash",
+        "default_model": "gemini-flash-latest",
     },
     "OpenAI": {
         "env_key": "OPENAI_API_KEY",
@@ -276,6 +276,28 @@ def compile_prompt(template: str, values: Dict[str, str], extra: Optional[Dict[s
     return compiled
 
 
+def _list_gemini_models(api_key: str) -> list[str]:
+    """Fetch available Gemini generateContent model IDs for this key."""
+    try:
+        r = requests.get(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            headers={"x-goog-api-key": api_key},
+            timeout=15,
+        )
+        if r.status_code != 200:
+            return []
+        models = r.json().get("models", [])
+        usable = []
+        for m in models:
+            if "generateContent" in m.get("supportedGenerationMethods", []):
+                name = m.get("name", "").replace("models/", "")
+                if name.startswith("gemini"):
+                    usable.append(name)
+        return usable
+    except Exception:
+        return []
+
+
 def call_llm(provider: str, api_key: str, model: str, prompt: str, temperature: float = 0.65) -> Tuple[bool, str]:
     """Call Gemini, OpenAI, or Anthropic REST API cleanly on the server side."""
     api_key = api_key.strip().strip('"').strip("'")
@@ -284,19 +306,35 @@ def call_llm(provider: str, api_key: str, model: str, prompt: str, temperature: 
 
     try:
         if provider == "Google Gemini":
+            payload = {
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": temperature},
+            }
+            headers = {
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+            }
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-            resp = requests.post(
-                url,
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": api_key,
-                },
-                json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {"temperature": temperature},
-                },
-                timeout=60,
-            )
+            resp = requests.post(url, headers=headers, json=payload, timeout=60)
+
+            # Auto-fallback once if the configured model ID is deprecated/not found (404)
+            if resp.status_code == 404:
+                available = _list_gemini_models(api_key)
+                fallback = next(
+                    (m for m in ("gemini-flash-latest", "gemini-pro-latest") if m in available),
+                    next((m for m in available if "flash" in m), available[0] if available else ""),
+                )
+                if fallback and fallback != model:
+                    fb_url = f"https://generativelanguage.googleapis.com/v1beta/models/{fallback}:generateContent"
+                    resp = requests.post(fb_url, headers=headers, json=payload, timeout=60)
+                if resp.status_code == 404:
+                    sample_list = ", ".join(f"`{m}`" for m in available[:8]) or "none returned"
+                    return (
+                        False,
+                        f"Gemini model `{model}` returned 404 (not found / deprecated). "
+                        f"Available models for this key: {sample_list}",
+                    )
+
             if resp.status_code != 200:
                 hint = ""
                 if "API_KEY_INVALID" in resp.text:
