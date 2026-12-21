@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
@@ -317,16 +318,24 @@ def call_llm(provider: str, api_key: str, model: str, prompt: str, temperature: 
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             resp = requests.post(url, headers=headers, json=payload, timeout=60)
 
-            # Auto-fallback once if the configured model ID is deprecated/not found (404)
-            if resp.status_code == 404:
+            # Retry once briefly on transient overload (503/429), then try fallback models on 404/503/429
+            if resp.status_code in (503, 429):
+                time.sleep(2)
+                resp = requests.post(url, headers=headers, json=payload, timeout=60)
+
+            if resp.status_code in (404, 503, 429):
                 available = _list_gemini_models(api_key)
-                fallback = next(
-                    (m for m in ("gemini-flash-latest", "gemini-pro-latest") if m in available),
-                    next((m for m in available if "flash" in m), available[0] if available else ""),
-                )
-                if fallback and fallback != model:
-                    fb_url = f"https://generativelanguage.googleapis.com/v1beta/models/{fallback}:generateContent"
-                    resp = requests.post(fb_url, headers=headers, json=payload, timeout=60)
+                candidates = [
+                    m for m in ("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-pro-latest")
+                    if m in available and m != model
+                ]
+                candidates += [m for m in available if "flash" in m and m != model and m not in candidates]
+                for fb_model in candidates[:2]:
+                    fb_url = f"https://generativelanguage.googleapis.com/v1beta/models/{fb_model}:generateContent"
+                    fb_resp = requests.post(fb_url, headers=headers, json=payload, timeout=60)
+                    resp = fb_resp
+                    if resp.status_code == 200:
+                        break
                 if resp.status_code == 404:
                     sample_list = ", ".join(f"`{m}`" for m in available[:8]) or "none returned"
                     return (
