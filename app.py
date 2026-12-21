@@ -227,13 +227,13 @@ def get_secret(name: str) -> str:
         return ""
     try:
         if name in st.secrets:
-            val = str(st.secrets[name]).strip()
+            val = str(st.secrets[name]).strip().strip('"').strip("'")
             if val:
                 return val
     except Exception:
         # No secrets.toml configured locally — fall through to env vars
         pass
-    return os.getenv(name, "").strip()
+    return os.getenv(name, "").strip().strip('"').strip("'")
 
 
 def extract_prompt_template(filename: str) -> str:
@@ -278,6 +278,7 @@ def compile_prompt(template: str, values: Dict[str, str], extra: Optional[Dict[s
 
 def call_llm(provider: str, api_key: str, model: str, prompt: str, temperature: float = 0.65) -> Tuple[bool, str]:
     """Call Gemini, OpenAI, or Anthropic REST API cleanly on the server side."""
+    api_key = api_key.strip().strip('"').strip("'")
     if not api_key:
         return False, "No API key provided for this provider."
 
@@ -286,8 +287,10 @@ def call_llm(provider: str, api_key: str, model: str, prompt: str, temperature: 
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             resp = requests.post(
                 url,
-                params={"key": api_key},
-                headers={"Content-Type": "application/json"},
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
                 json={
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {"temperature": temperature},
@@ -295,7 +298,14 @@ def call_llm(provider: str, api_key: str, model: str, prompt: str, temperature: 
                 timeout=60,
             )
             if resp.status_code != 200:
-                return False, f"Gemini API error ({resp.status_code}): {resp.text[:400]}"
+                hint = ""
+                if "API_KEY_INVALID" in resp.text:
+                    hint = (
+                        "\n\nTip: If you just created a new `AQ.` authorization key in Google AI Studio, "
+                        "wait ~60 seconds for activation, confirm no extra quotes/spaces, and verify the "
+                        "**Generative Language API** is enabled on the linked Google Cloud project."
+                    )
+                return False, f"Gemini API error ({resp.status_code}): {resp.text[:400]}{hint}"
             data = resp.json()
             candidates = data.get("candidates", [])
             if not candidates:
